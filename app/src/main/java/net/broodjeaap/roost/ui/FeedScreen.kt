@@ -14,6 +14,7 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.List
+import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Menu
 import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material3.Button
@@ -280,6 +281,13 @@ private fun SubredditDrawer(state: AppState, onSelect: (Feed) -> Unit) {
                         value = input,
                         onValueChange = { input = it },
                         label = { Text("Go to subreddit") },
+                        trailingIcon = {
+                            if (input.isNotEmpty()) {
+                                IconButton(onClick = { input = "" }) {
+                                    Icon(Icons.Filled.Close, contentDescription = "Clear search")
+                                }
+                            }
+                        },
                         singleLine = true,
                         modifier = Modifier.weight(1f),
                     )
