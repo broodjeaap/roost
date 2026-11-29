@@ -57,7 +57,7 @@ class MainActivity : ComponentActivity() {
         val videoDataSource = OkHttpDataSource.Factory(http)
         val linkMedia = LinkMedia(http)
 
-        val state = AppState(source, lifecycleScope) { url ->
+        val state = AppState(source, lifecycleScope, getSharedPreferences("roost", MODE_PRIVATE)) { url ->
             try {
                 startActivity(Intent(Intent.ACTION_VIEW, url.toUri()))
             } catch (_: ActivityNotFoundException) {

@@ -15,6 +15,8 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.List
 import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.filled.Favorite
+import androidx.compose.material.icons.filled.FavoriteBorder
 import androidx.compose.material.icons.filled.Menu
 import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material3.Button
@@ -262,12 +264,16 @@ private fun SubredditDrawer(state: AppState, onSelect: (Feed) -> Unit) {
         input = ""
         onSelect(feed)
     }
-    // Subscriptions containing the text, those starting with it first (sortedBy is stable, so
-    // each group stays alphabetical); then Reddit's suggestions that aren't subscribed already.
-    val subscribed = subscriptions.filter { it.contains(query, ignoreCase = true) }
+    // Favorites, then the other subscriptions, each limited to names containing the text, those
+    // starting with it first (sortedBy is stable, so each group stays alphabetical); then Reddit's
+    // suggestions that are in neither.
+    fun matching(names: List<String>) = names.filter { it.contains(query, ignoreCase = true) }
         .sortedBy { !it.startsWith(query, ignoreCase = true) }
-    val subscribedNames = subscriptions.mapTo(HashSet()) { it.lowercase() }
-    val others = matches.filter { it.name.lowercase() !in subscribedNames }
+    val favoriteNames = state.favorites.mapTo(HashSet()) { it.lowercase() }
+    val favorites = matching(state.favorites.sortedWith(String.CASE_INSENSITIVE_ORDER))
+    val subscribed = matching(subscriptions.filter { it.lowercase() !in favoriteNames })
+    val listedNames = favoriteNames + subscriptions.map { it.lowercase() }
+    val others = matches.filter { it.name.lowercase() !in listedNames }
 
     ModalDrawerSheet {
         LazyColumn(contentPadding = PaddingValues(vertical = 12.dp)) {
@@ -296,23 +302,27 @@ private fun SubredditDrawer(state: AppState, onSelect: (Feed) -> Unit) {
             }
             if (query.isEmpty()) {
                 item { DrawerItem("Front page", state.feed == Feed.Front) { select(Feed.Front) } }
-                item {
-                    val popular = Feed.Subreddit("popular")
-                    DrawerItem(popular.title, state.feed == popular) { select(popular) }
+                listOf("popular", "all").forEach { name ->
+                    item(key = "feed-$name") {
+                        val feed = Feed.Subreddit(name)
+                        DrawerItem(feed.title, state.feed == feed) { select(feed) }
+                    }
                 }
                 item { HorizontalDivider(Modifier.padding(vertical = 8.dp)) }
             }
+            if (favorites.isNotEmpty()) {
+                item(key = "favorites") { DrawerHeader("Favorites") }
+                items(favorites, key = { "fav-$it" }) { name -> SubredditItem(name, state, onSelect = select) }
+            }
             if (subscribed.isNotEmpty()) {
                 item(key = "subscriptions") { DrawerHeader("Subscriptions") }
-                items(subscribed, key = { "sub-$it" }) { name ->
-                    DrawerItem("r/$name", state.feed == Feed.Subreddit(name)) { select(Feed.Subreddit(name)) }
-                }
+                items(subscribed, key = { "sub-$it" }) { name -> SubredditItem(name, state, onSelect = select) }
             }
             if (query.length >= MIN_SEARCH_LENGTH) {
                 item(key = "others") { DrawerHeader("Other subreddits") }
                 when {
                     others.isNotEmpty() -> items(others, key = { "match-${it.name}" }) { match ->
-                        DrawerItem("r/${match.name}", false, match.detail) { select(Feed.Subreddit(match.name)) }
+                        SubredditItem(match.name, state, match.detail, onSelect = select)
                     }
                     searching -> item(key = "searching") { DrawerNote("Searching…") }
                     else -> item(key = "none") { DrawerNote("No other matches") }
@@ -320,6 +330,27 @@ private fun SubredditDrawer(state: AppState, onSelect: (Feed) -> Unit) {
             }
         }
     }
+}
+
+/** A subreddit in the drawer, with a heart that pins it to the favorites at the top. */
+@Composable
+private fun SubredditItem(name: String, state: AppState, detail: String? = null, onSelect: (Feed) -> Unit) {
+    val feed = Feed.Subreddit(name)
+    val favorite = state.isFavorite(name)
+    DrawerItem(
+        "r/$name",
+        state.feed == feed,
+        detail,
+        badge = {
+            IconButton(onClick = { state.toggleFavorite(name) }) {
+                Icon(
+                    if (favorite) Icons.Filled.Favorite else Icons.Filled.FavoriteBorder,
+                    contentDescription = if (favorite) "Remove r/$name from favorites" else "Add r/$name to favorites",
+                    tint = if (favorite) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+        },
+    ) { onSelect(feed) }
 }
 
 @Composable
@@ -342,11 +373,17 @@ private fun DrawerNote(text: String) {
 }
 
 @Composable
-private fun DrawerItem(label: String, selected: Boolean, detail: String? = null, onClick: () -> Unit) {
+private fun DrawerItem(
+    label: String,
+    selected: Boolean,
+    detail: String? = null,
+    badge: (@Composable () -> Unit)? = null,
+    onClick: () -> Unit,
+) {
     NavigationDrawerItem(
         label = {
             Column {
-                Text(label)
+                Text(label, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 detail?.let {
                     Text(
                         it,
@@ -360,6 +397,7 @@ private fun DrawerItem(label: String, selected: Boolean, detail: String? = null,
         },
         selected = selected,
         onClick = onClick,
+        badge = badge,
         modifier = Modifier
             .padding(horizontal = 12.dp)
             .height(if (detail == null) 48.dp else 56.dp),

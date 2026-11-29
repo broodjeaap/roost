@@ -1,5 +1,6 @@
 package net.broodjeaap.roost.ui
 
+import android.content.SharedPreferences
 import android.net.Uri
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.runtime.getValue
@@ -7,6 +8,7 @@ import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import androidx.core.content.edit
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
@@ -24,6 +26,8 @@ import net.broodjeaap.roost.data.TimeFilter
 /** What sits on top of the app, revealing the shared WebView. */
 enum class Overlay { LOGIN, PAGE }
 
+private const val FAVORITES_KEY = "favorites"
+
 class ThreadState(val permalink: String, initialPost: Post?) {
     var post by mutableStateOf(initialPost)
     var comments by mutableStateOf<List<CommentNode>>(emptyList())
@@ -39,6 +43,7 @@ class ThreadState(val permalink: String, initialPost: Post?) {
 class AppState(
     private val source: RedditSource,
     private val scope: CoroutineScope,
+    private val prefs: SharedPreferences,
     private val openExternal: (String) -> Unit,
 ) {
     var feed by mutableStateOf<Feed>(Feed.Front)
@@ -70,6 +75,17 @@ class AppState(
         private set
 
     val subscriptions = source.subscriptions
+
+    /** Subreddits pinned to the top of the drawer; kept on the device only, Reddit knows nothing of them. */
+    var favorites by mutableStateOf(prefs.getStringSet(FAVORITES_KEY, null).orEmpty().toSet())
+        private set
+
+    fun isFavorite(name: String) = favorites.any { it.equals(name, ignoreCase = true) }
+
+    fun toggleFavorite(name: String) {
+        favorites = if (isFavorite(name)) favorites.filterNot { it.equals(name, ignoreCase = true) }.toSet() else favorites + name
+        prefs.edit { putStringSet(FAVORITES_KEY, favorites) }
+    }
 
     private var feedJob: Job? = null
 
