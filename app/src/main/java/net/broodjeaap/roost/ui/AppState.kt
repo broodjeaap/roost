@@ -92,18 +92,36 @@ class AppState(
     /** Set by [loginFinished] until the next successful load; stops login → reload → login loops. */
     private var justLoggedIn = false
 
-    private data class FeedEntry(val feed: Feed, val sort: Sort, val time: TimeFilter)
+    /** A feed left for another one, as it was: back returns to it without loading it again. */
+    private class FeedEntry(
+        val feed: Feed,
+        val sort: Sort,
+        val time: TimeFilter,
+        val posts: List<Post>,
+        val hasMore: Boolean,
+        val listState: LazyListState,
+        val threads: List<ThreadState>,
+    )
 
     /** Feeds to return to on back, most recent last. */
     private val feedHistory = mutableStateListOf<FeedEntry>()
+
+    /** True when the feed tab has moved on from the feed showing, which was restored from [feedHistory]. */
+    private var pageStale = false
 
     /** Whether back stays in the app; when false it goes to the system (closing the app). */
     val canGoBack: Boolean
         get() = overlay != null || threads.isNotEmpty() || feedHistory.isNotEmpty()
 
-    /** Switches to another feed; back returns to the current one. */
+    /** Switches to another feed; back returns to the current one, and to the threads open over it. */
     fun openFeed(feed: Feed, sort: Sort = Sort.default(feed), time: TimeFilter = this.time) {
-        if (feed != this.feed) feedHistory.add(FeedEntry(this.feed, this.sort, this.time))
+        if (feed == this.feed) {
+            // Already underneath (e.g. the author of a post opened from their own page): uncover it.
+            threads.clear()
+            playing = null
+            return
+        }
+        feedHistory.add(FeedEntry(this.feed, this.sort, this.time, posts, hasMore, feedListState, threads.toList()))
         show(feed, sort, time)
     }
 
@@ -124,13 +142,23 @@ class AppState(
         posts = emptyList()
         feedListState = LazyListState()
         hasMore = false
+        pageStale = false
         loadFeed { source.listing(feed, sort, time) }
     }
 
     /** Called when the end of the list becomes visible. */
     fun loadNext() {
         if (!hasMore || feedLoading || feedError != null) return
-        loadFeed { source.morePosts() }
+        loadFeed { if (pageStale) reloadPage() else source.morePosts() }
+    }
+
+    /** Loads a restored feed's page again and scrolls it past the posts already showing. */
+    private suspend fun reloadPage(): Listing {
+        val known = posts.mapTo(HashSet()) { it.id }
+        var listing = source.listing(feed, sort, time)
+        pageStale = false
+        while (listing.hasMore && listing.posts.all { it.id in known }) listing = source.morePosts()
+        return listing
     }
 
     fun retryFeed() {
@@ -219,12 +247,32 @@ class AppState(
             true
         }
         feedHistory.isNotEmpty() -> {
-            val previous = feedHistory.removeAt(feedHistory.lastIndex)
-            // The hidden feed page has moved on, so the previous feed loads again.
-            show(previous.feed, previous.sort, previous.time)
+            restore(feedHistory.removeAt(feedHistory.lastIndex))
             true
         }
         else -> false
+    }
+
+    private fun restore(entry: FeedEntry) {
+        // Left before its first page arrived: nothing to show, so load it.
+        if (entry.posts.isEmpty()) {
+            show(entry.feed, entry.sort, entry.time)
+        } else {
+            feedJob?.cancel()
+            feed = entry.feed
+            sort = entry.sort
+            time = entry.time
+            posts = entry.posts
+            hasMore = entry.hasMore
+            feedListState = entry.listState
+            feedLoading = false
+            feedError = null
+            threads.clear()
+            playing = null
+            // The feed tab has shown other pages since; more posts need this one loaded again.
+            pageStale = true
+        }
+        threads.addAll(entry.threads)
     }
 
     suspend fun searchSubreddits(query: String): List<SubredditMatch> = source.searchSubreddits(query)

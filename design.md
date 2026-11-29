@@ -56,7 +56,7 @@ old.reddit was tried and dropped. It had every sort, frozen markup, full comment
 
 &#91;embedded content: client architecture · 6 components\]
 
-Every request to Reddit goes through two hidden WebViews, like two browser tabs: the feed tab keeps the current listing loaded, because more posts come from scrolling that page; the thread tab opens threads. Both stay attached underneath the Compose UI at full size, because Reddit's pages misbehave in a detached or `wrap_content` WebView: viewport units resolve to 0 and bottom sheets collapse. Login, block pages and debugging reveal one of them (login and the feed use the feed tab, an open thread its own tab). Requests are serialized, so only one page loads at a time.
+Every request to Reddit goes through two hidden WebViews, like two browser tabs: the feed tab keeps the current listing loaded, because more posts come from scrolling that page; the thread tab opens threads. Both stay attached underneath the Compose UI at full size, because Reddit's pages misbehave in a detached or `wrap_content` WebView: viewport units resolve to 0 and bottom sheets collapse. Login, block pages and debugging reveal one of them (login and the feed use the feed tab, an open thread its own tab). Requests are serialized, so only one page loads at a time. Back returns to a previous feed, and the threads that were open over it, as they were, without loading anything; only scrolling past the end of that feed loads its page again, scrolled past the posts already shown.
 
 ## Login and session
 
