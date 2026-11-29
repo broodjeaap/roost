@@ -13,9 +13,12 @@
         android:roundIcon="@mipmap/ic_launcher_round"
         android:supportsRtl="true"
         android:theme="@style/Theme.Roost">
+        <!-- singleTask: a link from another app goes to the running instance instead of starting
+             a second one with its own WebViews. -->
         <activity
             android:name=".MainActivity"
             android:exported="true"
+            android:launchMode="singleTask"
             android:configChanges="orientation|screenSize|screenLayout|smallestScreenSize|keyboard|keyboardHidden|navigation|uiMode|density|fontScale|locale|layoutDirection"
             android:label="@string/app_name"
             android:theme="@style/Theme.Roost"
@@ -24,6 +27,25 @@
                 <action android:name="android.intent.action.MAIN" />
 
                 <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+            <!-- Reddit links. Reddit can't verify Roost for its domains, so Android only sends
+                 them here once the domains are allowed under the app's "Open by default" settings. -->
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW" />
+
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.BROWSABLE" />
+
+                <data android:scheme="https" />
+                <data android:scheme="http" />
+                <data android:host="reddit.com" />
+                <data android:host="www.reddit.com" />
+                <data android:host="old.reddit.com" />
+                <data android:host="new.reddit.com" />
+                <data android:host="np.reddit.com" />
+                <data android:host="m.reddit.com" />
+                <data android:host="sh.reddit.com" />
+                <data android:host="redd.it" />
             </intent-filter>
         </activity>
     </application>

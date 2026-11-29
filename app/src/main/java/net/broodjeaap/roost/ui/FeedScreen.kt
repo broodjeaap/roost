@@ -302,11 +302,10 @@ private fun SubredditDrawer(state: AppState, onSelect: (Feed) -> Unit) {
             }
             if (query.isEmpty()) {
                 item { DrawerItem("Front page", state.feed == Feed.Front) { select(Feed.Front) } }
-                listOf("popular", "all").forEach { name ->
-                    item(key = "feed-$name") {
-                        val feed = Feed.Subreddit(name)
-                        DrawerItem(feed.title, state.feed == feed) { select(feed) }
-                    }
+                // No r/all: the mobile site sends it to the front page (see design.md).
+                item {
+                    val popular = Feed.Subreddit("popular")
+                    DrawerItem(popular.title, state.feed == popular) { select(popular) }
                 }
                 item { HorizontalDivider(Modifier.padding(vertical = 8.dp)) }
             }

@@ -242,9 +242,13 @@ class AppState(
         val segments = uri.pathSegments
         val isReddit = host == "reddit.com" || host.endsWith(".reddit.com")
         when {
+            host == "redd.it" && segments.size == 1 -> openThread("/comments/${segments[0]}")
             isReddit && segments.size >= 3 && segments[0] == "r" && segments[2] == "comments" ->
                 openThread(uri.path.orEmpty())
+            // Share links redirect to the post they share.
+            isReddit && segments.size == 4 && segments[0] == "r" && segments[2] == "s" -> openThread(uri.path.orEmpty())
             isReddit && segments.size >= 2 && segments[0] == "comments" -> openThread(uri.path.orEmpty())
+            isReddit && segments.size >= 2 && segments[0] == "gallery" -> openThread("/comments/${segments[1]}")
             isReddit && segments.size == 2 && segments[0] == "r" -> openFeed(Feed.Subreddit(segments[1]))
             isReddit && segments.size >= 2 && segments[0] in setOf("u", "user") -> openFeed(Feed.User(segments[1]))
             else -> openExternal(uri.toString())

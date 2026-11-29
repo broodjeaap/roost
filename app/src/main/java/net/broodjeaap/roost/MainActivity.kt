@@ -30,6 +30,7 @@ import okhttp3.OkHttpClient
 
 class MainActivity : ComponentActivity() {
     private lateinit var webViews: List<WebView>
+    private lateinit var state: AppState
 
     @androidx.annotation.OptIn(UnstableApi::class)
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -57,14 +58,21 @@ class MainActivity : ComponentActivity() {
         val videoDataSource = OkHttpDataSource.Factory(http)
         val linkMedia = LinkMedia(http)
 
-        val state = AppState(source, lifecycleScope, getSharedPreferences("roost", MODE_PRIVATE)) { url ->
+        state = AppState(source, lifecycleScope, getSharedPreferences("roost", MODE_PRIVATE)) { url ->
+            val intent = Intent(Intent.ACTION_VIEW, url.toUri())
+            // Reddit links Roost can't show would come straight back here; send them to the browser.
+            if (packageManager.queryIntentActivities(intent, 0).any { it.activityInfo.packageName == packageName }) {
+                intent.selector = Intent(Intent.ACTION_VIEW, "https:".toUri()).addCategory(Intent.CATEGORY_BROWSABLE)
+            }
             try {
-                startActivity(Intent(Intent.ACTION_VIEW, url.toUri()))
+                startActivity(intent)
             } catch (_: ActivityNotFoundException) {
                 // No browser installed; nothing sensible to do.
             }
         }
+        // The feed always loads; a link opens on top of it, so back from the link lands on the feed.
         state.refresh()
+        if (savedInstanceState == null) openLink(intent)
 
         setContent {
             RoostTheme {
@@ -73,6 +81,15 @@ class MainActivity : ComponentActivity() {
                 }
             }
         }
+    }
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        openLink(intent)
+    }
+
+    private fun openLink(intent: Intent) {
+        if (intent.action == Intent.ACTION_VIEW) intent.dataString?.let(state::openUrl)
     }
 
     // Default user agent on purpose: it must stay identical between login and browsing.

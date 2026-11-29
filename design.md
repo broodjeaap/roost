@@ -104,4 +104,4 @@ Fallback if the mobile site gets locked down further: the `RedditSource` interfa
 - [x] Does the hidden WebView load the mobile or desktop layout, and which is easier to extract? Mobile on `sh.reddit.com`. old.reddit (desktop) was easier but is gated.
 - [ ] Main account or a secondary account for the first few weeks?
 - [ ] Is battery use from a hidden WebView acceptable in daily use?
-- [x] Open a tapped link in an external browser, or in a visible in-app WebView? External browser; Reddit thread and subreddit links open in the app.
+- [x] Open a tapped link in an external browser, or in a visible in-app WebView? External browser; Reddit thread and subreddit links open in the app. Reddit links from other apps open in the app too once its domains are allowed under "Open by default" (Reddit can't verify the app, so Android doesn't do this by itself); Reddit pages the app can't show go on to the browser. Share links (`/r/<sub>/s/<id>`) load from `www.reddit.com`, which redirects them to the post; `sh.reddit.com` answers them with "page not found".

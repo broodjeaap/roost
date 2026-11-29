@@ -30,6 +30,9 @@ private const val TAG = "Roost"
 
 /** New Reddit's own host: always the new site, even for accounts whose preference is old Reddit. */
 private const val BASE_URL = "https://sh.reddit.com/"
+/** Share links (`/r/<sub>/s/<id>`) are "page not found" on sh.reddit.com; www redirects them to the post. */
+private const val SHARE_BASE_URL = "https://www.reddit.com/"
+private val SHARE_LINK = Regex("^/?r/[^/]+/s/[^/]+/?$")
 private const val LOAD_TIMEOUT_MS = 30_000L
 private const val THREAD_TIMEOUT_MS = 8_000L
 private const val SCROLL_TIMEOUT_MS = 10_000L
@@ -183,7 +186,7 @@ class WebViewRedditSource(feedView: WebView, threadView: WebView, private val sc
     }
 
     private suspend fun loadThread(permalink: String): CommentThread {
-        val url = BASE_URL + permalink.trimStart('/')
+        val url = (if (SHARE_LINK.matches(permalink)) SHARE_BASE_URL else BASE_URL) + permalink.trimStart('/')
         load(threadTab, url)
         // Comments render shortly after the page itself.
         waitFor(threadTab, "roost.threadReady()", THREAD_TIMEOUT_MS)
