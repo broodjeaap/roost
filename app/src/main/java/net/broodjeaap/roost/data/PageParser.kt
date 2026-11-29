@@ -41,6 +41,7 @@ internal object PageParser {
     private fun body(array: JSONArray): List<BodyBlock> = array.objects().mapNotNull { block ->
         when (block.getString("kind")) {
             "media" -> media(block.getJSONObject("media"))?.let(BodyBlock::Embed)
+            "quote" -> BodyBlock.Quote(body(block.getJSONArray("blocks")))
             else -> BodyBlock.Text(block.getString("html"))
         }
     }

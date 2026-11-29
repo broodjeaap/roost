@@ -141,8 +141,8 @@ fun FeedScreen(state: AppState) {
 @Composable
 private fun PostCard(post: Post, state: AppState) {
     val open = { state.openThread(post.permalink, post) }
-    // Text only in the preview; embedded images and GIFs show in the thread.
-    val preview = post.body.filterIsInstance<BodyBlock.Text>().joinToString("") { it.html }
+    // Text only in the preview, quoted text included; embedded images and GIFs show in the thread.
+    val preview = post.body.texts().joinToString("") { it.html }
     Column(
         Modifier
             .fillMaxWidth()
@@ -167,6 +167,14 @@ private fun PostCard(post: Post, state: AppState) {
         PostActions(post, state, onOpenComments = open)
     }
     HorizontalDivider(thickness = 6.dp, color = MaterialTheme.colorScheme.surfaceVariant)
+}
+
+private fun List<BodyBlock>.texts(): List<BodyBlock.Text> = flatMap { block ->
+    when (block) {
+        is BodyBlock.Text -> listOf(block)
+        is BodyBlock.Quote -> block.blocks.texts()
+        is BodyBlock.Embed -> emptyList()
+    }
 }
 
 /** Reaching this item is what loads the next page; nothing is fetched ahead of scrolling. */

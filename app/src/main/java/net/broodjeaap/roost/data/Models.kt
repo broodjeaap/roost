@@ -46,10 +46,12 @@ sealed interface Media {
     data class ExternalVideo(val url: String, val poster: String) : Media
 }
 
-/** Rich text (post bodies, comments) in reading order: text between embedded images and GIFs. */
+/** Rich text (post bodies, comments) in reading order: text between embedded images and GIFs, and quotes. */
 sealed interface BodyBlock {
     data class Text(val html: String) : BodyBlock
     data class Embed(val media: Media) : BodyBlock
+    /** A quote (`> …` in Reddit's markdown); may hold further quotes. */
+    data class Quote(val blocks: List<BodyBlock>) : BodyBlock
 }
 
 sealed interface CommentNode {

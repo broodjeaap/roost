@@ -26,10 +26,14 @@ window.roost = (function () {
   }
 
   // Rich text (post bodies, comments) as blocks in reading order: HTML for the text between
-  // embedded media, and the media itself, which Reddit renders as <figure class="rte-media">.
+  // embedded media, the media itself, which Reddit renders as <figure class="rte-media">, and
+  // quotes (<blockquote>), whose own blocks are nested inside them.
   function body(id) {
     var root = document.getElementById(id);
-    if (!root) return [];
+    return root ? blocksOf(root) : [];
+  }
+
+  function blocksOf(root) {
     var blocks = [];
     var buffer = '';
     function flush() {
@@ -49,10 +53,14 @@ window.roost = (function () {
         flush();
         var embedded = figureMedia(node);
         if (embedded) blocks.push({ kind: 'media', media: embedded });
-      } else if (!node.querySelector('figure')) {
+      } else if (node.tagName === 'BLOCKQUOTE') {
+        flush();
+        var quoted = blocksOf(node);
+        if (quoted.length) blocks.push({ kind: 'quote', blocks: quoted });
+      } else if (!node.querySelector('figure, blockquote')) {
         buffer += node.outerHTML;
       } else {
-        // A wrapper around media: keep its text either side as separate blocks.
+        // A wrapper around media or a quote: keep its text either side as separate blocks.
         flush();
         Array.prototype.forEach.call(node.childNodes, walk);
         flush();

@@ -19,10 +19,12 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material3.Icon
+import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.produceState
@@ -31,6 +33,8 @@ import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
@@ -63,6 +67,7 @@ private const val MIN_FEED_RATIO = 0.8f
 
 /** Images and GIFs embedded in text (comments mostly) are shown at most this wide. */
 private val EMBED_MAX_WIDTH = 320.dp
+private val QUOTE_BAR_WIDTH = 3.dp
 
 @Composable
 fun PostMeta(post: Post, modifier: Modifier = Modifier) {
@@ -152,8 +157,24 @@ fun RichBody(blocks: List<BodyBlock>, state: AppState, modifier: Modifier = Modi
             when (block) {
                 is BodyBlock.Text -> Text(rememberHtml(block.html, state::openUrl), style = MaterialTheme.typography.bodyMedium)
                 is BodyBlock.Embed -> EmbeddedMedia(block.media, state)
+                is BodyBlock.Quote -> Quote(block, state)
             }
         }
+    }
+}
+
+/** A bar down the left side and muted text, like Reddit's own quotes. */
+@Composable
+private fun Quote(quote: BodyBlock.Quote, state: AppState) {
+    val bar = MaterialTheme.colorScheme.outlineVariant
+    CompositionLocalProvider(LocalContentColor provides MaterialTheme.colorScheme.onSurfaceVariant) {
+        RichBody(
+            quote.blocks,
+            state,
+            Modifier
+                .drawBehind { drawRect(bar, size = Size(QUOTE_BAR_WIDTH.toPx(), size.height)) }
+                .padding(start = QUOTE_BAR_WIDTH + 8.dp),
+        )
     }
 }
 
