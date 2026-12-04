@@ -38,6 +38,7 @@ import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.rememberDrawerState
+import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
@@ -116,10 +117,14 @@ fun FeedScreen(state: AppState) {
                 )
             },
         ) { padding ->
-            Box(
-                Modifier
+            // Not refreshing as far as the indicator goes: a refresh empties the list, and the
+            // spinner below takes over.
+            PullToRefreshBox(
+                isRefreshing = false,
+                onRefresh = state::refresh,
+                modifier = Modifier
                     .padding(padding)
-                    .fillMaxSize()
+                    .fillMaxSize(),
             ) {
                 val error = state.feedError
                 when {

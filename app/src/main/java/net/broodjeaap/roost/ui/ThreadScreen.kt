@@ -20,6 +20,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
+import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -97,40 +98,44 @@ fun ThreadScreen(thread: ThreadState, state: AppState) {
         },
     ) { padding ->
         val rows = flatten(thread.comments, thread)
-        LazyColumn(
-            state = thread.listState,
+        // A reload keeps the comments until the new ones arrive; a first load shows its own spinner.
+        PullToRefreshBox(
+            isRefreshing = thread.loading && thread.comments.isNotEmpty(),
+            onRefresh = { if (!thread.loading) state.loadThread(thread) },
             modifier = Modifier
                 .padding(padding)
-                .fillMaxSize()
+                .fillMaxSize(),
         ) {
-            if (post != null) item(key = "post") { PostDetail(post, state) }
-            val error = thread.error
-            when {
-                error != null -> item(key = "error") {
-                    ErrorPanel(error, state) { state.loadThread(thread) }
+            LazyColumn(state = thread.listState, modifier = Modifier.fillMaxSize()) {
+                if (post != null) item(key = "post") { PostDetail(post, state) }
+                val error = thread.error
+                when {
+                    error != null -> item(key = "error") {
+                        ErrorPanel(error, state) { state.loadThread(thread) }
+                    }
+                    thread.loading && thread.comments.isEmpty() -> item(key = "loading") {
+                        Box(
+                            Modifier
+                                .fillMaxWidth()
+                                .padding(24.dp),
+                            contentAlignment = Alignment.Center,
+                        ) { CircularProgressIndicator() }
+                    }
                 }
-                thread.loading && thread.comments.isEmpty() -> item(key = "loading") {
-                    Box(
-                        Modifier
-                            .fillMaxWidth()
-                            .padding(24.dp),
-                        contentAlignment = Alignment.Center,
-                    ) { CircularProgressIndicator() }
-                }
-            }
-            items(rows, key = { it.key }) { row ->
-                when (row) {
-                    is CommentRow.Item -> CommentItem(row, state) { state.toggleCollapsed(thread, row.comment) }
-                    is CommentRow.More -> ActionRow(
-                        row.depth,
-                        when {
-                            thread.loadingMore[row.more.id] == true -> "Loading…"
-                            row.more.count != null -> "Load ${row.more.count} more"
-                            else -> "Load more comments"
-                        },
-                    ) { state.loadMore(thread, row.more.id) }
-                    is CommentRow.Continue -> ActionRow(row.depth, "Continue this thread →") {
-                        state.openUrl(row.node.url)
+                items(rows, key = { it.key }) { row ->
+                    when (row) {
+                        is CommentRow.Item -> CommentItem(row, state) { state.toggleCollapsed(thread, row.comment) }
+                        is CommentRow.More -> ActionRow(
+                            row.depth,
+                            when {
+                                thread.loadingMore[row.more.id] == true -> "Loading…"
+                                row.more.count != null -> "Load ${row.more.count} more"
+                                else -> "Load more comments"
+                            },
+                        ) { state.loadMore(thread, row.more.id) }
+                        is CommentRow.Continue -> ActionRow(row.depth, "Continue this thread →") {
+                            state.openUrl(row.node.url)
+                        }
                     }
                 }
             }
