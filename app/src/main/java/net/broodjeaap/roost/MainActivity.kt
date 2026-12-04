@@ -1,16 +1,24 @@
 package net.broodjeaap.roost
 
 import android.content.ActivityNotFoundException
+import android.content.BroadcastReceiver
+import android.content.Context
 import android.content.Intent
+import android.content.IntentFilter
 import android.content.pm.ApplicationInfo
+import android.content.pm.PackageInstaller
 import android.os.Bundle
 import android.view.ViewGroup
 import android.webkit.CookieManager
 import android.webkit.WebView
+import android.widget.Toast
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import androidx.core.net.toUri
 import androidx.lifecycle.lifecycleScope
 import androidx.media3.common.util.UnstableApi
@@ -19,18 +27,39 @@ import coil3.ImageLoader
 import coil3.SingletonImageLoader
 import coil3.network.okhttp.OkHttpNetworkFetcherFactory
 import coil3.request.crossfade
+import kotlinx.coroutines.launch
 import net.broodjeaap.roost.data.LinkMedia
+import net.broodjeaap.roost.data.Update
+import net.broodjeaap.roost.data.Updater
 import net.broodjeaap.roost.data.WebViewRedditSource
 import net.broodjeaap.roost.ui.AppState
 import net.broodjeaap.roost.ui.LocalLinkMedia
 import net.broodjeaap.roost.ui.LocalVideoDataSource
 import net.broodjeaap.roost.ui.RoostApp
+import net.broodjeaap.roost.ui.UpdateDialog
 import net.broodjeaap.roost.ui.theme.RoostTheme
 import okhttp3.OkHttpClient
 
 class MainActivity : ComponentActivity() {
     private lateinit var webViews: List<WebView>
     private lateinit var state: AppState
+    private var update by mutableStateOf<Update?>(null)
+
+    /** Results of installing an update, see [Updater.install]. */
+    private val installStatus = object : BroadcastReceiver() {
+        override fun onReceive(context: Context, intent: Intent) {
+            when (intent.getIntExtra(PackageInstaller.EXTRA_STATUS, PackageInstaller.STATUS_FAILURE)) {
+                PackageInstaller.STATUS_PENDING_USER_ACTION ->
+                    intent.getParcelableExtra(Intent.EXTRA_INTENT, Intent::class.java)?.let(::startActivity)
+                // Success replaces this process; aborted is the user saying no.
+                PackageInstaller.STATUS_SUCCESS, PackageInstaller.STATUS_FAILURE_ABORTED -> {}
+                else -> {
+                    val message = intent.getStringExtra(PackageInstaller.EXTRA_STATUS_MESSAGE) ?: "unknown error"
+                    Toast.makeText(context, "Update failed: $message", Toast.LENGTH_LONG).show()
+                }
+            }
+        }
+    }
 
     @androidx.annotation.OptIn(UnstableApi::class)
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -74,10 +103,15 @@ class MainActivity : ComponentActivity() {
         state.refresh()
         if (savedInstanceState == null) openLink(intent)
 
+        val updater = Updater(http)
+        registerReceiver(installStatus, IntentFilter(Updater.INSTALL_STATUS), RECEIVER_NOT_EXPORTED)
+        lifecycleScope.launch { update = updater.check() }
+
         setContent {
             RoostTheme {
                 CompositionLocalProvider(LocalVideoDataSource provides videoDataSource, LocalLinkMedia provides linkMedia) {
                     RoostApp(state, source)
+                    update?.let { UpdateDialog(it, install = { updater.install(this@MainActivity, it) }, dismiss = { update = null }) }
                 }
             }
         }
@@ -113,6 +147,7 @@ class MainActivity : ComponentActivity() {
     }
 
     override fun onDestroy() {
+        unregisterReceiver(installStatus)
         webViews.forEach { it.destroy() }
         super.onDestroy()
     }
