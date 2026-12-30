@@ -11,6 +11,10 @@
 #   ROOST_KEY_ALIAS          key alias inside the keystore
 #   ROOST_KEY_PASSWORD       key password
 # Every build must be signed with the same key, or Android refuses to install it as an update.
+#
+# If this repository is a push mirror (Gitea), the source repository must also have a tag `latest`,
+# on any commit. Otherwise every mirror sync deletes the tag here, and GitHub turns the release into
+# a draft that only the owner can see.
 name: Build APK
 
 on:
